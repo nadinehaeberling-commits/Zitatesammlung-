@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}Übersicht - Nadines Inspirationswelt{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Meine Bücher & Lehren</h1>
+    <p>Sammlung von {{ buecher|length }} Büchern und Notizen</p>
+</div>
+
+<!-- Suchleiste und Filter -->
+<div class="search-filter-section">
+    <form method="GET" action="{{ url_for('index') }}" class="search-form">
+        <input type="text" name="suche" placeholder="Suche nach Titel, Inhalt, Notizen..." value="{{ suche or '' }}" class="search-input">
+        <select name="sortierung" class="sort-select">
+            <option value="datum_neu" {% if sortierung == 'datum_neu' %}selected{% endif %}>Neueste zuerst</option>
+            <option value="datum_alt" {% if sortierung == 'datum_alt' %}selected{% endif %}>Älteste zuerst</option>
+            <option value="titel_az" {% if sortierung == 'titel_az' %}selected{% endif %}>Titel A-Z</option>
+            <option value="titel_za" {% if sortierung == 'titel_za' %}selected{% endif %}>Titel Z-A</option>
+            <option value="kategorie" {% if sortierung == 'kategorie' %}selected{% endif %}>Nach Kategorie</option>
+        </select>
+        {% if aktive_kategorie %}
+            <input type="hidden" name="kategorie" value="{{ aktive_kategorie }}">
+        {% endif %}
+        <button type="submit" class="btn btn-primary">🔍 Suchen</button>
+        {% if suche or aktive_kategorie %}
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">Filter zurücksetzen</a>
+        {% endif %}
+    </form>
+    
+    <div class="category-filter">
+        <h3>Kategorien</h3>
+        <div class="category-list">
+            <a href="{{ url_for('index') }}" class="category-item {% if not aktive_kategorie %}active{% endif %}">
+                Alle ({{ buecher|length + (kategorien_count.values()|sum - buecher|length) }})
+            </a>
+            {% for kategorie in kategorien %}
+                <a href="{{ url_for('index', kategorie=kategorie) }}" 
+                   class="category-item {% if aktive_kategorie == kategorie %}active{% endif %}">
+                    {{ kategorie }} ({{ kategorien_count[kategorie] }})
+                </a>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{% if buecher %}
+    <div class="books-grid">
+        {% for buch in buecher %}
+        <div class="book-card">
+            {% if buch.bild_pfad %}
+                <div class="book-image">
+                    <img src="{{ url_for('static', filename=buch.bild_pfad) }}" alt="{{ buch.titel }}">
+                </div>
+            {% else %}
+                <div class="book-image book-placeholder">
+                    <span>📖</span>
+                </div>
+            {% endif %}
+            
+            <div class="book-content">
+                <h2>
+                    {% if '-' in buch.titel %}
+                        {% set titel_parts = buch.titel.split('-', 1) %}
+                        {{ titel_parts[0] }}<span style="font-size: 0.8em; font-weight: normal;"> - {{ titel_parts[1] }}</span>
+                    {% else %}
+                        {{ buch.titel }}
+                    {% endif %}
+                </h2>
+                {% if buch.autor %}
+                    <p class="book-author">von {{ buch.autor }}</p>
+                {% endif %}
+                
+                <div class="book-badges">
+                    {% if buch.kategorie %}
+                        <span class="book-category">{{ buch.kategorie }}</span>
+                    {% endif %}
+                    {% if buch.lesestatus %}
+                        <span class="book-status status-{{ buch.lesestatus|replace(' ', '-')|lower }}">
+                            {% if buch.lesestatus == 'Gelesen' %}
+                                ✅
+                            {% elif buch.lesestatus == 'In Bearbeitung' %}
+                                ⌛
+                            {% elif buch.lesestatus == 'Möchte ich lesen' %}
+                                👀
+                            {% else %}
+                                {{ buch.lesestatus }}
+                            {% endif %}
+                        </span>
+                    {% endif %}
+                </div>
+                
+                {% if buch.erklaerung %}
+                    <p class="book-description">{{ buch.erklaerung[:150] }}{% if buch.erklaerung|length > 150 %}...{% endif %}</p>
+                {% endif %}
+                
+                <div class="book-actions">
+                    <a href="{{ url_for('buch_details', buch_id=buch.id) }}" class="btn btn-secondary">Details</a>
+                    <a href="{{ url_for('buch_bearbeiten', buch_id=buch.id) }}" class="btn btn-primary">✏️ Bearbeiten</a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="empty-state">
+        <h2>Noch keine Bücher vorhanden</h2>
+        <p>Füge dein erstes Buch hinzu, um loszulegen!</p>
+        <a href="{{ url_for('neues_buch') }}" class="btn btn-primary">+ Erstes Buch hinzufügen</a>
+    </div>
+{% endif %}
+{% endblock %}

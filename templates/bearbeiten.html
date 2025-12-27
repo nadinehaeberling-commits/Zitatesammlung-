@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}Bearbeiten: {{ buch.titel }} - Nadines Inspirationswelt{% endblock %}
+
+{% block content %}
+<div class="form-page">
+    <div class="form-header">
+        <a href="{{ url_for('buch_details', buch_id=buch.id) }}" class="back-link">← Zurück zum Buch</a>
+        <h1>Buch bearbeiten</h1>
+    </div>
+
+    <form method="POST" enctype="multipart/form-data" class="book-form" onkeydown="return event.key != 'Enter';">
+        <div class="form-group">
+            <label for="titel">Titel *</label>
+            <input type="text" id="titel" name="titel" required value="{{ buch.titel }}" onkeyup="autoLoadCover()">
+        </div>
+
+        <div class="form-group">
+            <label for="autor">Autor</label>
+            <div style="display: flex; gap: 0.5rem; align-items: flex-start;">
+                <input type="text" id="autor" name="autor" value="{{ buch.autor or '' }}" placeholder="z.B. Napoleon Hill" onkeyup="autoLoadCover()" style="flex: 1;">
+                <button type="button" id="searchAuthorBtn" class="btn btn-secondary" style="padding: 0.6rem 1rem; white-space: nowrap;">
+                    🔍 Autor suchen
+                </button>
+            </div>
+            <span id="autorLoadingIndicator" style="display: none; color: var(--primary-color); font-size: 0.9em; margin-top: 0.3rem;">
+                Suche Autor...
+            </span>
+        </div>
+        
+        <div class="form-group">
+            <label>Buchcover</label>
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
+                <button type="button" onclick="searchCover()" class="btn btn-primary" style="padding: 0.5rem 1rem;">
+                    🔍 Buchcover mit KI suchen
+                </button>
+                <button type="button" onclick="nextCover()" class="btn btn-secondary" style="padding: 0.5rem 1rem;">
+                    🔄 Nächstes Cover
+                </button>
+                <span id="coverLoadingIndicator" class="loading-indicator" style="display: none;">🔄 Lade Cover...</span>
+            </div>
+            <div id="coverPreview"></div>
+            <input type="hidden" id="auto_cover_path" name="auto_cover_path" value="">
+            {% if buch.bild_pfad %}
+                <div style="margin-bottom: 10px;">
+                    <img src="{{ url_for('static', filename=buch.bild_pfad) }}" alt="Aktuelles Bild" style="max-width: 200px; border-radius: 8px;">
+                    <p style="font-size: 0.9em; color: #666;">Aktuelles Cover</p>
+                </div>
+            {% endif %}
+            <input type="file" id="bild" name="bild" accept="image/*">
+            <small style="color: #666; display: block; margin-top: 5px;">Das Cover wird automatisch geladen wenn du Titel/Autor änderst, oder lade manuell ein Bild hoch.</small>
+        </div>
+
+        <div class="form-group">
+            <label for="kategorie">Kategorie</label>
+            <select id="kategorie" name="kategorie">
+                <option value="">-- Kategorie wählen --</option>
+                {% for kategorie in kategorien %}
+                    <option value="{{ kategorie }}" {% if buch.kategorie == kategorie %}selected{% endif %}>{{ kategorie }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="lesestatus">Lesestatus</label>
+            <select id="lesestatus" name="lesestatus">
+                <option value="">-- Status wählen --</option>
+                {% for status in lesestatus_liste %}
+                    <option value="{{ status }}" {% if buch.lesestatus == status %}selected{% endif %}>{{ status }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="erklaerung">Erklärung / Beschreibung</label>
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+                <button type="button" id="generateDescription" class="btn btn-secondary" style="padding: 0.5rem 1rem;">
+                    ✨ Mit KI generieren
+                </button>
+                <span id="descriptionLoadingIndicator" style="display: none; color: var(--primary-color); align-self: center;">
+                    Generiere Beschreibung...
+                </span>
+            </div>
+            <textarea id="erklaerung" name="erklaerung" rows="2">{{ buch.erklaerung or '' }}</textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="zusammenfassung">Zusammenfassung</label>
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+                <button type="button" id="generateSummary" class="btn btn-secondary" style="padding: 0.5rem 1rem;">
+                    ✨ Mit KI generieren
+                </button>
+                <span id="loadingIndicator" style="display: none; color: var(--primary-color); align-self: center;">
+                    Generiere Zusammenfassung...
+                </span>
+            </div>
+            <textarea id="zusammenfassung" name="zusammenfassung" rows="8">{{ buch.zusammenfassung or '' }}</textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="key_learnings">Key Learnings</label>
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+                <button type="button" id="generateKeyLearnings" class="btn btn-secondary" style="padding: 0.5rem 1rem;">
+                    ✨ Mit KI generieren
+                </button>
+                <span id="keyLearningsLoadingIndicator" style="display: none; color: var(--primary-color); align-self: center;">
+                    Generiere Key Learnings...
+                </span>
+            </div>
+            <div id="keyLearningsContainer" style="margin-top: 10px;">
+                {% if buch.key_learnings %}
+                    {% set learnings = buch.key_learnings.split('|') if '|' in buch.key_learnings else [buch.key_learnings] %}
+                    {% for learning in learnings %}
+                        {% if learning.strip() %}
+                        <div class="key-learning-item" style="display: flex; gap: 8px; margin-bottom: 8px; align-items: center;">
+                            <span style="color: #666;">•</span>
+                            <input type="text" class="key-learning-input" value="{{ learning.strip() }}" placeholder="Key Learning eingeben..." style="flex: 1; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;">
+                            <button type="button" onclick="removeKeyLearning(this)" class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;">✕</button>
+                        </div>
+                        {% endif %}
+                    {% endfor %}
+                {% else %}
+                    <div class="key-learning-item" style="display: flex; gap: 8px; margin-bottom: 8px; align-items: center;">
+                        <span style="color: #666;">•</span>
+                        <input type="text" class="key-learning-input" placeholder="Key Learning eingeben..." style="flex: 1; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;">
+                        <button type="button" onclick="removeKeyLearning(this)" class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; display: none;">✕</button>
+                    </div>
+                {% endif %}
+            </div>
+            <input type="hidden" id="key_learnings" name="key_learnings" value="">
+            <small style="color: #666; display: block; margin-top: 5px;">Drücke Enter, um ein weiteres Key Learning hinzuzufügen</small>
+        </div>
+
+        <div class="form-group">
+            <label for="notizen">Meine Notizen</label>
+            <textarea id="notizen" name="notizen" rows="8">{{ buch.notizen or '' }}</textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="bild">Neues Bild hochladen (optional)</label>
+            {% if buch.bild_pfad %}
+                <div class="current-image">
+                    <p>Aktuelles Bild:</p>
+                    <img src="{{ url_for('static', filename='uploads/' + buch.bild_pfad) }}" alt="{{ buch.titel }}" style="max-width: 200px;">
+                </div>
+            {% endif %}
+            <input type="file" id="bild" name="bild" accept="image/*">
+            <small>Erlaubte Formate: JPG, PNG, GIF (max. 16MB)</small>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Änderungen speichern</button>
+            <a href="{{ url_for('buch_details', buch_id=buch.id) }}" class="btn btn-secondary">Abbrechen</a>
+            <a href="{{ url_for('buch_loeschen', buch_id=buch.id) }}" class="btn btn-danger" onclick="return confirm('Möchtest du dieses Buch wirklich löschen?')" style="margin-left: auto;">🗑️ Löschen</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

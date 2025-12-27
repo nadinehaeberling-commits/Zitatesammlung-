@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Nadines Inspirationswelt{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="{{ url_for('index') }}" class="logo">✨ Nadines Inspirationswelt</a>
+            <ul class="nav-links">
+                <li><a href="{{ url_for('index') }}">Übersicht</a></li>
+                <li><a href="{{ url_for('neues_buch') }}" class="btn-primary">📚 Neues Buch</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2025 ✨ Nadines Inspirationswelt</p>
+        </div>
+    </footer>
+
+    <script>
+        // Funktion zum automatischen Laden des Buchcovers
+        let coverLoadTimeout;
+        let currentCoverIndex = 0;
+        let availableCovers = 0;
+        
+        async function loadBookCover(index = 0) {
+            const titel = document.getElementById('titel')?.value;
+            const autorField = document.getElementById('autor');
+            const autor = autorField?.value;
+            const coverPreview = document.getElementById('coverPreview');
+            const coverLoadingIndicator = document.getElementById('coverLoadingIndicator');
+            
+            if (!titel || titel.length < 3) {
+                return;
+            }
+            
+            if (coverLoadingIndicator) coverLoadingIndicator.style.display = 'inline-block';
+            
+            try {
+                const response = await fetch('/fetch-book-cover', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ titel, autor, index })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    currentCoverIndex = index;
+                    availableCovers = data.total_results || 1;
+                    
+                    console.log('Cover geladen - Index:', index, 'Verfügbare:', availableCovers, 'Current:', currentCoverIndex);
+                    
+                    if (coverPreview) {
+                        const prevBtn = index > 0 ? `
+                            <button type="button" onclick="loadBookCover(${index - 1})" class="btn btn-secondary" style="margin-top: 8px; padding: 0.4rem 0.8rem; font-size: 0.85rem; margin-right: 8px;">
+                                ← Vorheriges
+                            </button>
+                        ` : '';
+                        
+                        const nextBtn = index < availableCovers - 1 ? `
+                            <button type="button" onclick="loadBookCover(${index + 1})" class="btn btn-secondary" style="margin-top: 8px; padding: 0.4rem 0.8rem; font-size: 0.85rem;">
+                                Nächstes →
+                            </button>
+                        ` : '';
+                        
+                        coverPreview.innerHTML = `
+                            <div style="margin-top: 10px;">
+                                <img src="/static/${data.image_path}" alt="Buchcover" style="max-width: 200px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                                <p style="margin-top: 8px; font-size: 0.9em; color: #666;">
+                                    ✓ "${data.book_title}"<br>
+                                    von ${data.book_author}<br>
+                                    <span style="color: #999; font-size: 0.85em;">Cover ${index + 1} von ${availableCovers}</span>
+                                </p>
+                                ${(prevBtn || nextBtn) ? `<div style="margin-top: 8px;">${prevBtn}${nextBtn}</div>` : ''}
+                            </div>
+                        `;
+                        const hiddenInput = document.getElementById('auto_cover_path');
+                        if (hiddenInput) {
+                            hiddenInput.value = data.image_path;
+                        }
+                    }
+                } else {
+                    if (coverPreview && index === 0) {
+                        coverPreview.innerHTML = `<p style="margin-top: 8px; font-size: 0.9em; color: #999;">Kein Cover gefunden</p>`;
+                    }
+                    console.log('Kein Cover gefunden:', data.error);
+                }
+            } catch (error) {
+                console.log('Fehler beim Laden des Covers:', error.message);
+            } finally {
+                if (coverLoadingIndicator) coverLoadingIndicator.style.display = 'none';
+            }
+        }
+        
+        function autoLoadCover() {
+            // Automatisches Laden deaktiviert - Benutzer muss explizit suchen
+            // clearTimeout(coverLoadTimeout);
+            // currentCoverIndex = 0;
+            // coverLoadTimeout = setTimeout(() => loadBookCover(0), 1500);
+        }
+        
+        // Funktion für "Buchcover mit KI suchen" Button
+        async function searchCover() {
+            const titel = document.getElementById('titel')?.value;
+            if (!titel || titel.length < 3) {
+                alert('Bitte gib zuerst einen Titel ein!');
+                return;
+            }
+            
+            // Starte neue Suche bei Index 0
+            currentCoverIndex = 0;
+            availableCovers = 0;
+            await loadBookCover(0);
+        }
+        
+        // Einfache Funktion für manuellen Cover-Wechsel
+        async function nextCover() {
+            const titel = document.getElementById('titel')?.value;
+            if (!titel || titel.length < 3) {
+                alert('Bitte gib zuerst einen Titel ein und suche nach Covers!');
+                return;
+            }
+            
+            console.log('nextCover aufgerufen - Aktuelle Werte:', {currentCoverIndex, availableCovers});
+            
+            // Wenn noch kein Cover geladen wurde, fordere zur Suche auf
+            if (availableCovers === 0) {
+                alert('Bitte klicke zuerst auf "Buchcover mit KI suchen"!');
+                return;
+            } else {
+                // Gehe zum nächsten Cover
+                const nextIndex = (currentCoverIndex + 1) % availableCovers;
+                console.log('Lade nächstes Cover - nextIndex:', nextIndex);
+                await loadBookCover(nextIndex);
+            }
+        }
+        
+        // Funktion für schönen Auswahldialog
+        function showBookSelectionDialog(options, callback) {
+            // Erstelle Overlay
+            const overlay = document.createElement('div');
+            overlay.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; display: flex; align-items: center; justify-content: center;';
+            
+            // Erstelle Dialog
+            const dialog = document.createElement('div');
+            dialog.style.cssText = 'background: white; padding: 2rem; border-radius: 12px; max-width: 600px; max-height: 80vh; overflow-y: auto; box-shadow: 0 4px 20px rgba(0,0,0,0.3);';
+            
+            const title = document.createElement('h2');
+            title.textContent = 'Mehrere Bücher gefunden. Bitte wähle:';
+            title.style.cssText = 'margin-top: 0; margin-bottom: 1.5rem; color: #333;';
+            dialog.appendChild(title);
+            
+            // Erstelle Button für jede Option
+            options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.innerHTML = `<strong>${index + 1}. "${opt.titel}"</strong><br><span style="color: #666;">von ${opt.autor}</span>`;
+                btn.style.cssText = 'width: 100%; padding: 1rem; margin-bottom: 0.5rem; border: 2px solid #ddd; border-radius: 8px; background: white; cursor: pointer; text-align: left; transition: all 0.2s;';
+                
+                btn.addEventListener('mouseenter', function() {
+                    this.style.borderColor = 'var(--primary-color)';
+                    this.style.background = '#f8f9fa';
+                });
+                
+                btn.addEventListener('mouseleave', function() {
+                    this.style.borderColor = '#ddd';
+                    this.style.background = 'white';
+                });
+                
+                btn.addEventListener('click', function() {
+                    document.body.removeChild(overlay);
+                    callback(opt);
+                });
+                
+                dialog.appendChild(btn);
+            });
+            
+            // Abbrechen Button
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.textContent = 'Abbrechen';
+            cancelBtn.style.cssText = 'width: 100%; padding: 0.75rem; margin-top: 1rem; border: 2px solid #ddd; border-radius: 8px; background: #f5f5f5; cursor: pointer;';
+            cancelBtn.addEventListener('click', function() {
+                document.body.removeChild(overlay);
+            });
+            dialog.appendChild(cancelBtn);
+            
+            overlay.appendChild(dialog);
+            document.body.appendChild(overlay);
+            
+            // Schließen bei Klick außerhalb
+            overlay.addEventListener('click', function(e) {
+                if (e.target === overlay) {
+                    document.body.removeChild(overlay);
+                }
+            });
+        }
+        
+        // Manueller Cover-Wechsel Button (Legacy - für Rückwärtskompatibilität)
+        const nextCoverBtnManual = document.getElementById('nextCoverBtn');
+        if (nextCoverBtnManual) {
+            nextCoverBtnManual.addEventListener('click', nextCover);
+        }
+        
+        // Titel automatisch formatieren (erster Buchstabe groß)
+        const titelInputField = document.getElementById('titel');
+        if (titelInputField) {
+            titelInputField.addEventListener('blur', function() {
+                let titel = this.value.trim();
+                if (titel.length > 0) {
+                    // Erster Buchstabe groß
+                    titel = titel.charAt(0).toUpperCase() + titel.slice(1);
+                    this.value = titel;
+                }
+            });
+        }
+        
+        // Automatische Kategoriezuteilung wenn Titel UND Autor vorhanden
+        async function autoSuggestCategory() {
+            const titelInput = document.getElementById('titel');
+            const autorInput = document.getElementById('autor');
+            const kategorieSelect = document.getElementById('kategorie');
+            
+            if (!titelInput || !autorInput || !kategorieSelect) return;
+            
+            const titel = titelInput.value.trim();
+            const autor = autorInput.value.trim();
+            
+            if (titel.length >= 3 && autor.length >= 2) {
+                try {
+                    const response = await fetch('/suggest-category', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ titel, autor })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok && data.success && data.kategorie) {
+                        // Setze Kategorie nur wenn noch keine ausgewählt ist
+                        if (!kategorieSelect.value || kategorieSelect.value === '') {
+                            kategorieSelect.value = data.kategorie;
+                        }
+                    }
+                } catch (error) {
+                    console.log('Fehler bei Kategorievorschlag:', error);
+                }
+            }
+        }
+        
+        // Trigger Kategorievorschlag wenn Autor sich ändert
+        const autorInputField = document.getElementById('autor');
+        if (autorInputField) {
+            autorInputField.addEventListener('blur', autoSuggestCategory);
+        }
+        
+        // Autor-Suche Button
+        const searchAuthorBtn = document.getElementById('searchAuthorBtn');
+        if (searchAuthorBtn) {
+            searchAuthorBtn.addEventListener('click', async function() {
+                const titelInput = document.getElementById('titel');
+                const autorInput = document.getElementById('autor');
+                const loadingIndicator = document.getElementById('autorLoadingIndicator');
+                const titel = titelInput?.value;
+                
+                if (!titel || titel.length < 3) {
+                    alert('Bitte gib zuerst einen Buchtitel ein!');
+                    return;
+                }
+                
+                searchAuthorBtn.disabled = true;
+                if (loadingIndicator) loadingIndicator.style.display = 'block';
+                
+                try {
+                    const response = await fetch('/search-author', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ titel })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok && data.success && data.optionen) {
+                        // Korrigiere Titel wenn vorhanden
+                        if (data.corrected_title) {
+                            titelInput.value = data.corrected_title;
+                        }
+                        
+                        if (data.optionen.length === 1) {
+                            // Nur eine Option - direkt eintragen
+                            autorInput.value = data.optionen[0].autor;
+                            autoLoadCover();
+                            // Kategorievorschlag laden
+                            setTimeout(autoSuggestCategory, 500);
+                        } else {
+                            // Mehrere Optionen - Auswahldialog mit anklickbaren Buttons erstellen
+                            showBookSelectionDialog(data.optionen, function(selected) {
+                                autorInput.value = selected.autor;
+                                titelInput.value = selected.titel;  // Korrigierter Titel
+                                autoLoadCover();
+                                // Kategorievorschlag laden
+                                setTimeout(autoSuggestCategory, 500);
+                            });
+                        }
+                    } else {
+                        alert('Kein Autor gefunden für dieses Buch.');
+                    }
+                } catch (error) {
+                    alert('Fehler bei der Autorensuche: ' + error.message);
+                } finally {
+                    searchAuthorBtn.disabled = false;
+                    if (loadingIndicator) loadingIndicator.style.display = 'none';
+                }
+            });
+        }
+        
+        // Autorenvorschläge (Autocomplete)
+        const autorInput = document.getElementById('autor');
+        if (autorInput) {
+            let autocompleteTimeout;
+            let autocompleteContainer;
+            
+            // Erstelle Container für Vorschläge
+            autocompleteContainer = document.createElement('div');
+            autocompleteContainer.className = 'autocomplete-suggestions';
+            autocompleteContainer.style.cssText = `
+                position: absolute;
+                background: white;
+                border: 1px solid #ddd;
+                border-radius: 4px;
+                max-height: 200px;
+                overflow-y: auto;
+                box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+                z-index: 1000;
+                display: none;
+                width: ${autorInput.offsetWidth}px;
+            `;
+            autorInput.parentNode.style.position = 'relative';
+            autorInput.parentNode.appendChild(autocompleteContainer);
+            
+            autorInput.addEventListener('input', async function(e) {
+                const query = e.target.value;
+                const titel = document.getElementById('titel')?.value || '';
+                
+                clearTimeout(autocompleteTimeout);
+                
+                if (query.length < 2) {
+                    autocompleteContainer.style.display = 'none';
+                    return;
+                }
+                
+                autocompleteTimeout = setTimeout(async () => {
+                    try {
+                        const url = `/autocomplete-authors?q=${encodeURIComponent(query)}&titel=${encodeURIComponent(titel)}`;
+                        const response = await fetch(url);
+                        const authors = await response.json();
+                        
+                        if (authors.length > 0) {
+                            autocompleteContainer.innerHTML = authors.map(author => 
+                                `<div class="autocomplete-item" style="padding: 10px; cursor: pointer; border-bottom: 1px solid #f0f0f0;">
+                                    ${author}
+                                </div>`
+                            ).join('');
+                            
+                            autocompleteContainer.style.display = 'block';
+                            
+                            // Klick-Handler für Vorschläge
+                            autocompleteContainer.querySelectorAll('.autocomplete-item').forEach((item, index) => {
+                                item.addEventListener('mouseover', function() {
+                                    this.style.backgroundColor = '#f0f0f0';
+                                });
+                                item.addEventListener('mouseout', function() {
+                                    this.style.backgroundColor = 'white';
+                                });
+                                item.addEventListener('click', function() {
+                                    autorInput.value = authors[index];
+                                    autocompleteContainer.style.display = 'none';
+                                    autoLoadCover(); // Cover neu laden mit ausgewähltem Autor
+                                });
+                            });
+                        } else {
+                            autocompleteContainer.style.display = 'none';
+                        }
+                    } catch (error) {
+                        console.log('Fehler beim Laden der Autorenvorschläge:', error);
+                    }
+                }, 300);
+            });
+            
+            // Schließe Vorschläge bei Klick außerhalb
+            document.addEventListener('click', function(e) {
+                if (e.target !== autorInput && !autocompleteContainer.contains(e.target)) {
+                    autocompleteContainer.style.display = 'none';
+                }
+            });
+        }
+        
+        // KI-Zusammenfassung Generator
+        const generateBtn = document.getElementById('generateSummary');
+        if (generateBtn) {
+            generateBtn.addEventListener('click', async function() {
+                const titel = document.getElementById('titel').value;
+                const autor = document.getElementById('autor').value;
+                const zusammenfassungField = document.getElementById('zusammenfassung');
+                const loadingIndicator = document.getElementById('loadingIndicator');
+                
+                if (!titel) {
+                    alert('Bitte gib zuerst einen Titel ein!');
+                    return;
+                }
+                
+                // Zeige Ladeindikator
+                generateBtn.disabled = true;
+                loadingIndicator.style.display = 'inline';
+                
+                try {
+                    const response = await fetch('/generate-summary', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ titel, autor })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        zusammenfassungField.value = data.zusammenfassung;
+                    } else {
+                        alert('Fehler: ' + (data.error || 'Unbekannter Fehler'));
+                    }
+                } catch (error) {
+                    alert('Fehler bei der Verbindung: ' + error.message);
+                } finally {
+                    generateBtn.disabled = false;
+                    loadingIndicator.style.display = 'none';
+                }
+            });
+        }
+        
+        // KI-Beschreibung Generator
+        const generateDescBtn = document.getElementById('generateDescription');
+        if (generateDescBtn) {
+            generateDescBtn.addEventListener('click', async function() {
+                const titel = document.getElementById('titel').value;
+                const autor = document.getElementById('autor').value;
+                const erklaerungField = document.getElementById('erklaerung');
+                const loadingIndicator = document.getElementById('descriptionLoadingIndicator');
+                
+                if (!titel) {
+                    alert('Bitte gib zuerst einen Titel ein!');
+                    return;
+                }
+                
+                // Zeige Ladeindikator
+                generateDescBtn.disabled = true;
+                loadingIndicator.style.display = 'inline';
+                
+                try {
+                    const response = await fetch('/generate-description', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ titel, autor })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok && data.success) {
+                        erklaerungField.value = data.beschreibung;
+                    } else {
+                        alert('Fehler: ' + (data.error || 'Unbekannter Fehler'));
+                    }
+                } catch (error) {
+                    alert('Fehler bei der Verbindung: ' + error.message);
+                } finally {
+                    generateDescBtn.disabled = false;
+                    loadingIndicator.style.display = 'none';
+                }
+            });
+        }
+        
+        // KI-Key Learnings Generator
+        const generateKeyLearnBtn = document.getElementById('generateKeyLearnings');
+        if (generateKeyLearnBtn) {
+            generateKeyLearnBtn.addEventListener('click', async function() {
+                const titel = document.getElementById('titel').value;
+                const autor = document.getElementById('autor').value;
+                const loadingIndicator = document.getElementById('keyLearningsLoadingIndicator');
+                
+                if (!titel) {
+                    alert('Bitte gib zuerst einen Titel ein!');
+                    return;
+                }
+                
+                // Zeige Ladeindikator
+                generateKeyLearnBtn.disabled = true;
+                loadingIndicator.style.display = 'inline';
+                
+                try {
+                    const response = await fetch('/generate-key-learnings', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ titel, autor })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok && data.success) {
+                        // Lösche alte Einträge
+                        const container = document.getElementById('keyLearningsContainer');
+                        container.innerHTML = '';
+                        
+                        // Füge jedes Key Learning als eigenes Feld hinzu
+                        data.key_learnings.forEach((learning, index) => {
+                            addKeyLearningField(learning, true);
+                        });
+                    } else {
+                        alert('Fehler: ' + (data.error || 'Unbekannter Fehler'));
+                    }
+                } catch (error) {
+                    alert('Fehler bei der Verbindung: ' + error.message);
+                } finally {
+                    generateKeyLearnBtn.disabled = false;
+                    loadingIndicator.style.display = 'none';
+                }
+            });
+        }
+        
+        // Funktionen für dynamische Key Learning Felder
+        function addKeyLearningField(value = '', showDeleteBtn = true) {
+            const container = document.getElementById('keyLearningsContainer');
+            const item = document.createElement('div');
+            item.className = 'key-learning-item';
+            item.style.cssText = 'display: flex; gap: 8px; margin-bottom: 8px; align-items: center;';
+            
+            const bullet = document.createElement('span');
+            bullet.textContent = '•';
+            bullet.style.color = '#666';
+            
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'key-learning-input';
+            input.value = value;
+            input.placeholder = 'Key Learning eingeben...';
+            input.style.cssText = 'flex: 1; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;';
+            
+            // Enter-Taste für neues Feld
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addKeyLearningField('', true);
+                    // Fokussiere das neue Feld
+                    setTimeout(() => {
+                        const inputs = container.querySelectorAll('.key-learning-input');
+                        inputs[inputs.length - 1].focus();
+                    }, 0);
+                }
+            });
+            
+            // Blur-Event für auto-save
+            input.addEventListener('blur', function() {
+                updateHiddenKeyLearningsField();
+            });
+            
+            const deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.textContent = '✕';
+            deleteBtn.className = 'btn btn-secondary';
+            deleteBtn.style.cssText = 'padding: 0.3rem 0.6rem; font-size: 0.8rem;' + (showDeleteBtn ? '' : ' display: none;');
+            deleteBtn.onclick = function() { removeKeyLearning(this); };
+            
+            item.appendChild(bullet);
+            item.appendChild(input);
+            item.appendChild(deleteBtn);
+            container.appendChild(item);
+            
+            // Zeige Delete-Button bei allen Feldern wenn mehr als 1 vorhanden
+            updateDeleteButtons();
+        }
+        
+        function removeKeyLearning(btn) {
+            const container = document.getElementById('keyLearningsContainer');
+            const item = btn.closest('.key-learning-item');
+            item.remove();
+            
+            // Stelle sicher, dass mindestens ein Feld bleibt
+            if (container.children.length === 0) {
+                addKeyLearningField('', false);
+            }
+            
+            updateDeleteButtons();
+            updateHiddenKeyLearningsField();
+        }
+        
+        function updateDeleteButtons() {
+            const container = document.getElementById('keyLearningsContainer');
+            const items = container.querySelectorAll('.key-learning-item');
+            
+            items.forEach((item, index) => {
+                const deleteBtn = item.querySelector('button');
+                if (items.length > 1) {
+                    deleteBtn.style.display = 'inline-block';
+                } else {
+                    deleteBtn.style.display = 'none';
+                }
+            });
+        }
+        
+        function updateHiddenKeyLearningsField() {
+            const container = document.getElementById('keyLearningsContainer');
+            const inputs = container.querySelectorAll('.key-learning-input');
+            const values = Array.from(inputs)
+                .map(input => input.value.trim())
+                .filter(val => val.length > 0);
+            
+            const hiddenField = document.getElementById('key_learnings');
+            hiddenField.value = values.join('|');
+        }
+        
+        // Formular-Submit: Update hidden field vor dem Absenden
+        const forms = document.querySelectorAll('form');
+        forms.forEach(form => {
+            form.addEventListener('submit', function(e) {
+                updateHiddenKeyLearningsField();
+            });
+        });
+    </script>
+</body>
+</html>

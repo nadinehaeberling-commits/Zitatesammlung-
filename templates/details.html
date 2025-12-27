@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}{{ buch.titel }} - Nadines Inspirationswelt{% endblock %}
+
+{% block content %}
+<div class="book-detail">
+    <div class="detail-header">
+        <a href="{{ url_for('index') }}" class="back-link">← Zurück zur Übersicht</a>
+        <div class="detail-actions">
+            <a href="{{ url_for('buch_pdf', buch_id=buch.id) }}" class="btn btn-primary" target="_blank">📄 Druckansicht / PDF</a>
+            <a href="{{ url_for('buch_bearbeiten', buch_id=buch.id) }}" class="btn btn-secondary">Bearbeiten</a>
+            <a href="{{ url_for('buch_loeschen', buch_id=buch.id) }}" class="btn btn-danger" onclick="return confirm('Möchtest du dieses Buch wirklich löschen?')">Löschen</a>
+        </div>
+    </div>
+
+    <div class="detail-content">
+        <div class="detail-main">
+            <h1>{{ buch.titel }}</h1>
+            {% if buch.autor %}
+                <p class="detail-author">von {{ buch.autor }}</p>
+            {% endif %}
+            <div class="detail-meta">
+                {% if buch.kategorie %}
+                    <p class="detail-category">📂 {{ buch.kategorie }}</p>
+                {% endif %}
+                {% if buch.lesestatus %}
+                    <p class="detail-status">
+                        {% if buch.lesestatus == 'Gelesen' %}
+                            ✅ Gelesen
+                        {% elif buch.lesestatus == 'In Bearbeitung' %}
+                            ⌛ In Bearbeitung
+                        {% elif buch.lesestatus == 'Möchte ich lesen' %}
+                            👀 Möchte ich lesen
+                        {% else %}
+                            📚 {{ buch.lesestatus }}
+                        {% endif %}
+                    </p>
+                {% endif %}
+            </div>
+            <p class="detail-date">Hinzugefügt am {{ buch.erstellt_am.strftime('%d.%m.%Y um %H:%M Uhr') }}</p>
+
+            {% if buch.bild_pfad %}
+                <div class="detail-image">
+                    <img src="{{ url_for('static', filename=buch.bild_pfad) }}" alt="{{ buch.titel }}">
+                </div>
+            {% endif %}
+
+            {% if buch.erklaerung %}
+            <section class="detail-section">
+                <h2>Erklärung</h2>
+                <div class="content-box">
+                    {{ buch.erklaerung|replace('\n', '<br>')|safe }}
+                </div>
+            </section>
+            {% endif %}
+
+            {% if buch.zusammenfassung %}
+            <section class="detail-section">
+                <h2>Zusammenfassung</h2>
+                <div class="content-box">
+                    {{ buch.zusammenfassung|replace('\n', '<br>')|safe }}
+                </div>
+            </section>
+            {% endif %}
+
+            {% if buch.key_learnings %}
+            <section class="detail-section">
+                <h2>Key Learnings</h2>
+                <div class="content-box">
+                    <ul style="list-style-type: disc; padding-left: 20px; margin: 0;">
+                    {% set learnings = buch.key_learnings.split('|') if '|' in buch.key_learnings else buch.key_learnings.split('\n') %}
+                    {% for learning in learnings %}
+                        {% if learning.strip() %}
+                        <li style="margin-bottom: 8px;">{{ learning.strip() }}</li>
+                        {% endif %}
+                    {% endfor %}
+                    </ul>
+                </div>
+            </section>
+            {% endif %}
+
+            {% if buch.notizen %}
+            <section class="detail-section">
+                <h2>Meine Notizen</h2>
+                <div class="content-box notes">
+                    {{ buch.notizen|replace('\n', '<br>')|safe }}
+                </div>
+            </section>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
